@@ -219,12 +219,14 @@ nav button[aria-current]{opacity:1;color:var(--acc)}nav button[aria-current] img
 <h2>せってい</h2>
 <div class="card"><p style="margin:0 0 6px">あなた</p><p id="meLine" style="margin:0 0 8px;font-size:14px;opacity:.85"></p><button class="pill" id="meEdit">性別と名前を変える</button></div>
 <div class="card"><p style="margin:0 0 8px">この世界について</p><button class="pill" id="replayIntro">お話をもう一度読む</button></div>
+<div class="card"><p style="margin:0 0 8px">通知</p><button class="pill" id="ntOn">通知を受け取る</button><p id="ntOut" style="font-size:13px;opacity:.75;margin:8px 0 0;white-space:pre-line"></p></div>
 <div class="card"><p style="margin:0 0 8px">効果音</p><div class="seg"><button class="pill" id="sOn">あり</button><button class="pill" id="sOff">なし</button></div></div>
 <div class="card"><p style="margin:0 0 8px">はじめから</p><div class="seg"><button class="pill" id="rsPet">いまの子だけやり直す</button><button class="pill" id="rsAll">全部消す</button></div><p style="font-size:13px;opacity:.75;margin:8px 0 0">データはこの端末のブラウザに保存されます。</p></div>
 <div class="card"><p style="margin:0 0 8px">開発用ボタン</p><div class="seg"><button class="pill" id="dvOn">表示する</button><button class="pill" id="dvOff">表示しない</button></div></div>
 <div class="card devonly"><p style="margin:0 0 8px">テスト用</p>
 <div class="seg" style="margin-bottom:8px"><button class="pill" data-run="1">1周目にする</button><button class="pill" data-run="2">2周目にする</button><button class="pill" data-run="3">3周目にする</button></div>
 <div class="seg" style="margin-bottom:8px"><button class="pill" data-wt="82">体重 82%</button><button class="pill" data-wt="100">体重 100%</button><button class="pill" data-wt="125">体重 125%</button></div>
+<div class="seg" style="margin-bottom:8px"><button class="pill" id="ntPv">通知の予定</button><button class="pill" id="ntTest">テスト通知（1分後）</button></div>
 <div class="seg"><button class="pill" id="dvPts">+50pt</button><button class="pill" id="dvAge">おとなにする</button><button class="pill" id="dvRe">動物を選び直す</button></div>
 </div>
 </section>
@@ -1000,7 +1002,67 @@ catchUp();go('care');
 setInterval(loop,600);
 setInterval(()=>{if(mode==='msg'||mode==='walk'||mode==='brush'||mode==='grad'||Date.now()-jumpT<800)draw()},110);
 setInterval(()=>{if($('#v-water').classList.contains('on'))renderWater()},30000);
+/* ===== 通知（ぽてまると同じ OneSignal と中継係を使う） ===== */
+(function(){
+const RELAY='https://script.google.com/macros/s/AKfycbzUjcn1ZAwAU8vyALlH2T_4THLGbymV1N_uEgA4cgY3bwvm6WHY72CvuoaK_m4sHT27/exec';
+const ON=location.hostname==='omzaemon.github.io';
+function uid(){try{const c=JSON.parse(localStorage.getItem('omz-cfg')||'{}');if(c.dev)return c.dev}catch(e){}
+ let d=null;try{d=localStorage.getItem('potemaru-dev')}catch(e){}
+ if(!d){const A='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';d=Array.from(crypto.getRandomValues(new Uint8Array(28)),b=>A[b%62]).join('');try{localStorage.setItem('potemaru-dev',d)}catch(e){}}
+ return d}
+window.uruoiUid=uid;
+function predict(hours){
+ if(!st)return[];
+ if(st.rs==null){st.rs=(Math.random()*4294967296)>>>0;save()}
+ const real=st,out=[],seen={};st=JSON.parse(JSON.stringify(real));let t=st.t;const nm=st.name||'あの子';
+ const add=(k,at,m)=>{if(seen[k])return;seen[k]=1;out.push({at,k,m})};
+ try{for(let i=0;i<hours*60;i++){
+  t+=60000;const pc=st.call,pp=st.poop,ps=st.sick,pg=stage(),pa=st.age;step(new Date(t));
+  if(st.call==='need'&&pc!=='need'){add('need',t,`${nm}が呼んでいます。おなかか機嫌が空っぽのようです`);add('need2',t+45*60000,`${nm}が待っています。あと15分でお世話ミスになります`)}
+  if(st.call==='light'&&pc!=='light')add('light',t,`${nm}が眠そうです。でんきを消してあげましょう`);
+  if(st.poop>pp)add('poop',t,`${nm}がうんちをしました。そうじしてあげましょう`);
+  if(st.sick&&!ps)add('sick',t,`${nm}の様子がおかしいようです。くすりをあげましょう`);
+  if(stage()!==pg)add('grow',t,`……おや？ ${nm}の様子が……`);
+  if(st.age>=CFG.gradMin&&pa<CFG.gradMin)add('grad',t,`${nm}の卒業の日が来ました。総合評価を見に行きましょう`);
+ }}finally{st=real}
+ return out.sort((a,b)=>a.at-b.at);
+}
+let last='';
+function send(evs,force){
+ const body=JSON.stringify(evs);if(!force&&body===last)return Promise.resolve(null);last=body;
+ return fetch(RELAY+'?app=uruoi&notify='+encodeURIComponent(uid())+'&ev='+encodeURIComponent(body),force?{}:{mode:'no-cors',keepalive:true});
+}
+function sched(){try{
+ if(!ON||!window.Notification||Notification.permission!=='granted'||!st||G)return;
+ send(predict(12).filter(e=>e.at>Date.now()+60000).slice(0,8).map(e=>({at:e.at,m:e.m}))).catch(()=>{});
+}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){catchUp();sched()}});
+const o=$('#ntOut');
+const show=()=>{if(!window.Notification){o.textContent='このブラウザは通知に対応していません。\niPhoneは、ホーム画面に追加したアプリから設定してください。';return}
+ const p=Notification.permission;$('#ntOn').textContent=p==='granted'?'通知はオンです':'通知を受け取る';
+ o.textContent=p==='granted'?'お世話が必要になったときなどに、通知でお知らせします。':p==='denied'?'通知がブロックされています。ブラウザやスマホの設定から許可してください。':''};
+async function ask(){
+ if(!window.Notification){show();return false}
+ if(Notification.permission!=='granted'){try{if(window.uruoiPush)await window.uruoiPush.Notifications.requestPermission();else await Notification.requestPermission()}catch(e){}}
+ if(Notification.permission!=='granted'){show();return false}
+ try{if(window.uruoiPush)await window.uruoiPush.login(uid())}catch(e){}
+ show();last='';sched();return true}
+$('#ntOn').onclick=()=>{wake();ask()};
+$('#ntPv').onclick=()=>{const l=predict(12);o.textContent=l.length?l.map(e=>new Date(e.at).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+'　'+e.m).join('\n'):'12時間以内の予定はありません'};
+$('#ntTest').onclick=async()=>{if(!ON){o.textContent='テスト通知は GitHub 版でだけ動きます';return}if(!await ask())return;
+ try{const r=await send([{at:Date.now()+70000,m:'テスト通知です。届いたら成功です'}],true).then(r=>r.json());o.textContent=r&&r.ok?'予約しました。1分後に届きます。アプリを閉じて待ってください':'失敗：'+JSON.stringify(r)}catch(e){o.textContent='予約を送りました（1分後）'}};
+show();
+if(ON){
+ const sc=document.createElement('script');sc.src='https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';sc.defer=true;document.head.appendChild(sc);
+ window.OneSignalDeferred=window.OneSignalDeferred||[];
+ OneSignalDeferred.push(async function(OS){try{
+  await OS.init({appId:"f0be2a58-d40a-4f91-9f3d-dcf711ded7be",serviceWorkerPath:"uruoi/OneSignalSDKWorker.js",serviceWorkerUpdaterPath:"uruoi/OneSignalSDKWorker.js",serviceWorkerParam:{scope:"/uruoi/"}});
+  if(Notification.permission==='granted')await OS.login(uid());
+  window.uruoiPush=OS;
+ }catch(e){console.log('push init',e)}});
+}
+})();
 }
 </script>
-<script>if('serviceWorker' in navigator&&location.protocol==='https:'&&!location.hostname.endsWith('claude.ai')&&!location.hostname.includes('claudeusercontent'))navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
+
 </body></html>
