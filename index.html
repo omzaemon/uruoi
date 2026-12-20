@@ -651,14 +651,25 @@ function endRun(){R=null;mode='main';draw()}
 function runTick(){
  if(mode!=='run'||!R)return;
  if(R.state==='go'){
-  R.fr++;const spd=Math.min(5.2,2.2+R.dist/4000);
+  R.fr++;const m=R.dist/10,lv=Math.floor(m/100),spd=Math.min(6,2.2+m/300);
+  if(lv>(R.lv||0)){R.lv=lv;R.note={t:'スピードアップ！',until:R.fr+70};se('ok')}
   R.dist+=spd;
   // ジャンプ
   if(R.y>0||R.vy>0){const G=st.shape==='thin'?.2:.23;const soft=R.hold&&R.vy>0&&R.holdF<16;R.holdF++;R.vy-=soft?G*.45:G;R.y+=R.vy;if(R.y<=0){R.y=0;R.vy=0}}
   // 障害物
   R.next-=spd;
-  if(R.next<=0){const m=R.dist/10;const T=['stone','stump','puddle','fence'];if(m>60)T.push('bird','bird');const t=T[Math.floor(Math.random()*T.length)];
-   const D={stone:[13,10],stump:[21,15],puddle:[21,3],fence:[29,21],bird:[16,12]}[t];R.obs.push({t,x:250,w:D[0],h:D[1],y:t==='bird'?GROUND-54:GROUND-D[1]});R.next=spd*40+40+Math.random()*120}
+  if(R.next<=0){
+   // 流れ：のんびり／ふつう／ラッシュ を数個ずつ切りかえる（距離がのびるほどラッシュが増える）
+   if(!R.pn){const r=Math.random(),pr=Math.min(.45,lv*.09),pe=Math.max(.15,.45-lv*.05);R.pat=r<pr?'rush':r<pr+pe?'easy':'norm';R.pn=R.pat==='rush'?3+Math.floor(Math.random()*3):2+Math.floor(Math.random()*4);if(R.pat==='rush'&&R.fr>60){R.note={t:'障害物が続くぞ！',until:R.fr+60}}}
+   R.pn--;
+   const T=['stone','stump','puddle','fence'];if(m>60)T.push('bird','bird');const t=T[Math.floor(Math.random()*T.length)];
+   const D={stone:[13,10],stump:[21,15],puddle:[21,3],fence:[29,21],bird:[16,12]};
+   const put=(t,x)=>{const d=D[t];R.obs.push({t,x,w:d[0],h:d[1],y:t==='bird'?GROUND-54:GROUND-d[1]})};
+   put(t,250);let tail=D[t][0];
+   // 2つ並び：長押しで まとめて跳ぶ（100mから）
+   if(t!=='bird'&&t!=='fence'&&lv>=1&&Math.random()<Math.min(.35,lv*.07)){const t2=['stone','puddle','stone'][Math.floor(Math.random()*3)],gap=10+Math.random()*8;put(t2,250+tail+gap);tail+=gap+D[t2][0]}
+   const ex=R.pat==='easy'?70+Math.random()*170:R.pat==='rush'?Math.random()*30:20+Math.random()*110;
+   R.next=spd*38+30+tail+ex}
   for(const o of R.obs)o.x-=spd*(o.t==='bird'?1.25:1);
   R.obs=R.obs.filter(o=>o.x>-30);
   if(R.inv>0)R.inv--;
@@ -686,6 +697,7 @@ function drawRun(){
  for(const o of R.obs)drawObs(o);
  g.fillStyle=PX;g.font='12px DotGothic16,sans-serif';g.textAlign='right';g.fillText(`${Math.floor(R.dist/10)}m`,232,14);g.textAlign='left';g.fillText(`ベスト ${st.best}m`,8,14);
  if(R.shield>0){g.fillStyle='#ff6f8e';heart(18,20,2)}
+ if(R.note&&R.fr<R.note.until&&R.state==='go'){g.fillStyle=PX;g.font='14px DotGothic16,sans-serif';g.textAlign='center';g.fillText(R.note.t,120,40);g.textAlign='left'}
  if(R.state==='ready'){panel(['タップでスタート','タップかBでジャンプ・長押しで高く',st.shape==='fat'?'ぽっちゃり：1回だけぶつかっても平気':st.shape==='thin'?'ほっそり：高く軽く跳べる':'ふつう：いちばん操作しやすい'])}
  if(R.state==='over'&&R.res){const r=R.res;panel([`記録 ${r.m}m${r.best?'（自己ベスト！）':''}`,r.pt?`+${r.pt}pt`:r.m<CFG.runPtPer?`${CFG.runPtPer}mごとに1pt`:`今日の走りのポイントは上限です`,`体重 ${r.dk}・機嫌 +1`,r.c||'','タップで戻る'].filter(Boolean))}
 }
