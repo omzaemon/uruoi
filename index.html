@@ -32,6 +32,7 @@ h2{font-size:22px;line-height:1.2;margin:0 0 12px;font-weight:400}
 @keyframes bl{50%{opacity:.45}}
 .stage{max-width:max(280px,calc((100dvh - 380px)*1.5));margin:0 auto;border-radius:22px;overflow:hidden;background:var(--lcd);box-shadow:0 14px 30px rgba(0,0,0,.3);padding:4px 6px}
 .scr{position:relative;border-radius:14px;overflow:hidden;touch-action:none}
+#skip{display:none;position:absolute;top:8px;right:8px;z-index:5;border:2px solid #3a2a1e;background:#fff8e8;color:#3a2a1e;border-radius:999px;padding:6px 12px;font:14px DotGothic16,sans-serif;box-shadow:0 2px 0 #3a2a1e}
 .strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:2px 0}
 .ic{background:none;border:0;color:var(--px);font-size:13px;min-height:42px;border-radius:14px;display:grid;place-items:center;padding:4px 0}
 .ic img{width:24px;height:24px;object-fit:contain;image-rendering:pixelated}
@@ -162,7 +163,7 @@ nav button[aria-current]{opacity:1;color:var(--acc)}nav button[aria-current] img
 <section class="view on" id="v-care">
 <div class="stage">
 <div class="strip" id="r1"></div>
-<div class="scr"><canvas id="cv" width="240" height="160" aria-label="動物のいる部屋"></canvas><div id="bar"></div><div id="ov"></div></div>
+<div class="scr"><canvas id="cv" width="240" height="160" aria-label="動物のいる部屋"></canvas><div id="bar"></div><div id="ov"></div><button id="skip" type="button">スキップ ▶▶</button></div>
 <div class="strip" id="r2"></div>
 </div>
 <div class="meters"><button id="mHunB">満腹度<b id="mHun"></b></button><button id="mHapB">機嫌<b id="mHap"></b></button><button id="mCoatB">毛並み<b id="mCoat"></b></button></div>
@@ -472,6 +473,7 @@ function eat(snack){
  clearNeed();msg('もぐもぐ……',2600,snack?'snack':'meal','eat');msgAfter=`おいしそうに食べた（体重 ${d}）${c?'\n'+c:''}`;save();
 }
 let msgAfter='';
+$('#skip').addEventListener('pointerdown',e=>{e.stopPropagation()});$('#skip').onclick=e=>{e.stopPropagation();if(mode==='walk'){$('#skip').style.display='none';finishWalk()}};
 function finishWalk(){
  st.hap=Math.min(4,st.hap+1);clearNeed();const d=sign(CFG.walk),c=changeWt(CFG.walk);save();se('ok');
  msg(`散歩から帰ってきた。機嫌が良さそうだ（体重 ${d}）${c?'\n'+c:''}`,3000,null,'joy');
@@ -1012,7 +1014,7 @@ if(st&&!SPN[st.sp]){st=null;try{localStorage.removeItem(K.pet)}catch(e){}}
 if(st&&!st.shape)st.shape=shapeOf(st.wt);
 catchUp();go('care');
 setInterval(loop,600);
-setInterval(()=>{if(mode==='msg'||mode==='walk'||mode==='brush'||mode==='grad'||Date.now()-jumpT<800)draw()},110);
+setInterval(()=>{$('#skip').style.display=mode==='walk'?'block':'none';if(mode==='msg'||mode==='walk'||mode==='brush'||mode==='grad'||Date.now()-jumpT<800)draw()},110);
 setInterval(()=>{if($('#v-water').classList.contains('on'))renderWater()},30000);
 /* ===== 通知（ぽてまると同じ OneSignal と中継係を使う） ===== */
 (function(){
