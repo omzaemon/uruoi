@@ -248,7 +248,8 @@ const CFG={
  stageMin:{baby:360,child:1440}, // 赤ちゃん〜6時間、こども〜24時間
  stageKg:{baby:.2,child:.5,adult:1},
  stageScale:{baby:.6,child:.8,adult:1},
- meal:5,snack:10,walk:-2,minWt:80,
+ meal:3,snack:6,feast:6,walk:-2,minWt:80,
+ burn:3,               // おなかのハートが1つ減るたびに体重 −3%（毎回ごはんをあげれば標準のまま）
  playMin:1,playPer:200,playMax:5, // 走るゲーム：最低−1%、200mごとに−1%、上限−5%
  thin:85,fat:116,
  walkCdMin:60,walkSec:4,
@@ -406,7 +407,7 @@ function step(d){
  if(st.call==='light')st.call=null;
  st.darkT=0;
  const b=stage()==='baby';
- if(++st.hunT>=(b?25:70)){st.hunT=0;if(st.hun>0)st.hun--}
+ if(++st.hunT>=(b?25:70)){st.hunT=0;if(st.hun>0)st.hun--;st.wt=Math.max(CFG.minWt,Math.round((st.wt-CFG.burn)*10)/10);st.shape=shapeOf(st.wt)}
  if(++st.hapT>=(b?20:60)){st.hapT=0;if(st.hap>0)st.hap--}
  if(++st.poT>=(b?60:180)){st.poT=0;if(st.poop<3)st.poop++}
  if(++st.coatT>=CFG.coatMin){st.coatT=0;if(st.coat>0)st.coat--}
@@ -717,7 +718,7 @@ function drawObs(o){
 /* ===== プレゼント ===== */
 const unlocked=()=>W.total>=5000;
 const REW=[
- {k:'feast',n:'ごちそう',c:3,d:'満腹度 最大・機嫌 +1・体重 +5%',f:()=>{st.hun=4;st.hap=Math.min(4,st.hap+1);const c=changeWt(CFG.meal);return['ごちそうをたいらげた'+(c?'\n'+c:''),'feast','eat']}},
+ {k:'feast',n:'ごちそう',c:3,d:'満腹度 最大・機嫌 +1・体重 +6%',f:()=>{st.hun=4;st.hap=Math.min(4,st.hap+1);const c=changeWt(CFG.feast);return['ごちそうをたいらげた'+(c?'\n'+c:''),'feast','eat']}},
  {k:'toy',n:'おもちゃ',c:2,d:'機嫌 最大',f:()=>{st.hap=4;return['おもちゃに夢中だ','toy','joy']}},
  {k:'miss',n:'やり直しのお守り',c:6,d:'お世話ミスを1つ消す',f:()=>{st.miss=Math.max(0,st.miss-1);return['お世話ミスが1つ消えた',null,'joy']}},
  {k:'deco_plant',n:'観葉植物',c:4,deco:1,d:'部屋に飾る・機嫌 +1。一度もらえば次の子も飾れる'},
